@@ -339,6 +339,33 @@ main.admin h2{font-family:"Playfair Display","Hind Siliguri",serif;font-size:1.5
 .switch .knob{position:absolute;top:.25rem;left:.25rem;height:1.5rem;width:1.5rem;border-radius:999px;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.25);transition:left .2s}
 .switch.on{background:var(--accent)}
 .switch.on .knob{left:1.75rem}
+/* courier integration */
+.courier-grid{display:grid;gap:1rem}
+@media(min-width:1024px){.courier-grid{grid-template-columns:1fr 1fr}}
+.courier-card{border:1px solid var(--border);background:var(--surface);border-radius:1.5rem;padding:1.25rem;display:flex;flex-direction:column}
+.courier-card.on{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.courier-head{display:flex;gap:.75rem;align-items:flex-start}
+.courier-logo{height:3rem;width:3rem;flex-shrink:0;border-radius:1rem;display:flex;align-items:center;justify-content:center;color:#fff;font-family:"Playfair Display","Hind Siliguri",serif;font-size:1.375rem;font-weight:800}
+.courier-title{flex:1;min-width:0}
+.courier-title h3{margin:0;font-size:1.0625rem;font-weight:700;display:flex;flex-wrap:wrap;align-items:center;gap:.5rem}
+.courier-title p{margin:.125rem 0 0;font-size:.8125rem;color:var(--dim);line-height:1.5}
+.courier-fields{margin-top:1rem;display:flex;flex-direction:column;gap:.75rem}
+.key-row{display:flex;gap:.5rem}
+.field>span.key-row{display:flex;margin-bottom:0}
+.key-row .input{flex:1;min-width:0;font-size:.875rem}
+.eye-btn{flex-shrink:0;border:1px solid var(--border);border-radius:1rem;padding:0 .75rem;display:flex;align-items:center;color:var(--dim);background:var(--bg)}
+.eye-btn:hover{color:var(--text)}
+.courier-actions{margin-top:1rem;display:flex;flex-wrap:wrap;gap:.5rem}
+.courier-error{margin:.75rem 0 0}
+.howto{margin-top:1rem;border-top:1px dashed var(--border);padding-top:.75rem}
+.howto summary{cursor:pointer;font-size:.875rem;font-weight:600;color:var(--accent);padding:.25rem 0}
+.howto ol{margin:.5rem 0 0;padding-left:1.25rem;font-size:.875rem;color:var(--dim);line-height:1.7}
+.courier-line{margin-top:.625rem;background:var(--bg);border-radius:1rem;padding:.625rem .875rem;font-size:.875rem;display:flex;flex-wrap:wrap;align-items:center;gap:.375rem .75rem}
+.courier-line svg{color:var(--accent);flex-shrink:0}
+.courier-line b{font-variant-numeric:tabular-nums;letter-spacing:.01em}
+.send-courier{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem}
+.send-courier select{border:1px solid var(--border);background:var(--bg);border-radius:999px;padding:.375rem .75rem;font-size:.875rem}
+.shipment-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:.625rem}
 .login-box{max-width:26rem;margin:3.5rem auto;padding:0 1rem;text-align:center}
 .login-box .panel{text-align:left}
 .toast{position:fixed;left:50%;transform:translateX(-50%);z-index:70;border-radius:999px;background:var(--plum);color:#faf3ec;padding:.625rem 1.25rem;font-size:.875rem;font-weight:500;box-shadow:0 15px 30px rgba(0,0,0,.35);
@@ -374,8 +401,92 @@ var state = {
     codEnabled: true, bkashEnabled: false, nagadEnabled: false,
     whatsappOrderEnabled: false, paymentNote: "",
     fakeProtectionEnabled: true, strictPhoneCheck: true,
-    duplicateBlockEnabled: true, otpEnabled: false
+    duplicateBlockEnabled: true, otpEnabled: false,
+    defaultCourier: "steadfast", autoCourierEnabled: true, autoStatusSync: true,
+    pickupName: "", pickupPhone: "", pickupAddress: "", defaultWeight: "0.5"
   },
+  /* Courier integration: buyer nijer merchant account-er API key bosiye
+     switch on korlei oi courier diye order pathano jabe. Steadfast demo
+     key diye chalu rakha hoyeche jate feature-ta ekhoni try kora jay. */
+  couriers: [
+    { id:"steadfast", name:"Steadfast Courier", initial:"S", color:"#0e7a3d",
+      tagline:"সারা দেশে COD ডেলিভারি, কম চার্জে জনপ্রিয়",
+      enabled:true, connected:true, error:"",
+      fields:[
+        { key:"apiKey", label:"API Key", placeholder:"Steadfast প্যানেল থেকে কপি করুন" },
+        { key:"secretKey", label:"Secret Key", placeholder:"Steadfast প্যানেল থেকে কপি করুন" }
+      ],
+      values:{ apiKey:"demo_steadfast_api_key", secretKey:"demo_steadfast_secret_key" },
+      howto:["Steadfast-এ মার্চেন্ট অ্যাকাউন্ট খুলুন (steadfast.com.bd)",
+        "মার্চেন্ট প্যানেলে ঢুকে API / Developer অংশে যান",
+        "Api Key ও Secret Key কপি করে এখানে বসান",
+        "সেভ করে সুইচ চালু করুন — ব্যস, অর্ডার পাঠানো যাবে"] },
+    { id:"pathao", name:"Pathao Courier", initial:"P", color:"#c8102e",
+      tagline:"ঢাকায় দ্রুত ডেলিভারি, সারা দেশে কভারেজ",
+      enabled:false, connected:false, error:"",
+      fields:[
+        { key:"clientId", label:"Client ID", placeholder:"Pathao থেকে পাওয়া Client ID" },
+        { key:"clientSecret", label:"Client Secret", placeholder:"Pathao থেকে পাওয়া Client Secret" },
+        { key:"username", label:"মার্চেন্ট ইমেইল (Username)", placeholder:"merchant@example.com", plain:true },
+        { key:"password", label:"মার্চেন্ট পাসওয়ার্ড", placeholder:"Pathao মার্চেন্ট পাসওয়ার্ড" },
+        { key:"storeId", label:"Store ID", placeholder:"যেমন: 12345", plain:true }
+      ],
+      values:{ clientId:"", clientSecret:"", username:"", password:"", storeId:"" },
+      howto:["Pathao মার্চেন্ট অ্যাকাউন্ট খুলুন (merchant.pathao.com)",
+        "প্যানেল থেকে একটি Store তৈরি করুন — Store ID পেয়ে যাবেন",
+        "API access-এর জন্য Pathao-এর কাছে আবেদন করুন, Client ID ও Client Secret দেবে",
+        "মার্চেন্ট ইমেইল-পাসওয়ার্ডসহ সব বসিয়ে সুইচ চালু করুন"] },
+    { id:"redx", name:"RedX", initial:"R", color:"#8f1d22",
+      tagline:"সারা দেশে লজিস্টিকস, সহজ মার্চেন্ট প্যানেল",
+      enabled:false, connected:false, error:"",
+      fields:[
+        { key:"accessToken", label:"API Access Token", placeholder:"RedX প্যানেল থেকে কপি করুন" },
+        { key:"pickupStoreId", label:"Pickup Store ID", placeholder:"যেমন: 6789", plain:true }
+      ],
+      values:{ accessToken:"", pickupStoreId:"" },
+      howto:["RedX-এ মার্চেন্ট অ্যাকাউন্ট খুলুন (redx.com.bd)",
+        "মার্চেন্ট প্যানেলে Pickup Store তৈরি করুন — Store ID পাবেন",
+        "Developer / API অংশ থেকে Access Token তৈরি করে কপি করুন",
+        "এখানে বসিয়ে সুইচ চালু করুন"] },
+    { id:"paperfly", name:"Paperfly", initial:"P", color:"#1d4e89",
+      tagline:"জেলা-উপজেলা পর্যন্ত হোম ডেলিভারি",
+      enabled:false, connected:false, error:"",
+      fields:[
+        { key:"apiKey", label:"API Key", placeholder:"Paperfly থেকে পাওয়া API Key" },
+        { key:"secretKey", label:"Secret Key", placeholder:"Paperfly থেকে পাওয়া Secret Key" },
+        { key:"merchantCode", label:"Merchant Code", placeholder:"যেমন: PF-1234", plain:true }
+      ],
+      values:{ apiKey:"", secretKey:"", merchantCode:"" },
+      howto:["Paperfly-তে মার্চেন্ট অ্যাকাউন্ট খুলুন (paperfly.com.bd)",
+        "মার্চেন্ট প্যানেল / সাপোর্ট থেকে API credentials নিন",
+        "API Key, Secret Key ও Merchant Code এখানে বসান",
+        "সুইচ চালু করলেই অর্ডার পাঠানো যাবে"] },
+    { id:"ecourier", name:"eCourier", initial:"e", color:"#c25e10",
+      tagline:"ঢাকা ও বড় শহরে দ্রুত ডেলিভারি",
+      enabled:false, connected:false, error:"",
+      fields:[
+        { key:"apiKey", label:"API Key", placeholder:"eCourier প্যানেল থেকে কপি করুন" },
+        { key:"apiSecret", label:"API Secret", placeholder:"eCourier প্যানেল থেকে কপি করুন" },
+        { key:"userId", label:"User ID", placeholder:"যেমন: 4321", plain:true }
+      ],
+      values:{ apiKey:"", apiSecret:"", userId:"" },
+      howto:["eCourier-এ মার্চেন্ট অ্যাকাউন্ট খুলুন (ecourier.com.bd)",
+        "মার্চেন্ট প্যানেলের API অংশে যান",
+        "API Key, API Secret ও User ID কপি করে এখানে বসান",
+        "সুইচ চালু করুন"] },
+    { id:"sundarban", name:"Sundarban Courier", initial:"S", color:"#146b5d",
+      tagline:"সারা দেশে শাখা নেটওয়ার্ক, কন্ডিশন ডেলিভারি",
+      enabled:false, connected:false, error:"",
+      fields:[
+        { key:"apiKey", label:"API Key", placeholder:"সুন্দরবন মার্চেন্ট অ্যাকাউন্ট থেকে নিন" },
+        { key:"merchantId", label:"Merchant ID", placeholder:"যেমন: SCS-5678", plain:true }
+      ],
+      values:{ apiKey:"", merchantId:"" },
+      howto:["সুন্দরবন কুরিয়ারে মার্চেন্ট / কন্ডিশন অ্যাকাউন্ট খুলুন",
+        "শাখা বা সাপোর্ট থেকে API access চেয়ে নিন",
+        "API Key ও Merchant ID এখানে বসিয়ে সুইচ চালু করুন",
+        "API access না পেলে অর্ডার ম্যানুয়ালি বুকিং করতে হবে"] }
+  ],
   customerQuery: "",
   categories: [
     { id: 1, name: "আবায়া" }, { id: 2, name: "এমব্রয়ডারি বোরখা" },
@@ -403,6 +514,8 @@ var state = {
     { id:3, orderNo:"NB1003", customerName:"আয়েশা সিদ্দিকা", phone:"01823456789", ip:"103.119.72.34", device:"iPhone · Safari", address:"আগ্রাবাদ, চট্টগ্রাম", area:"outside", note:"", paymentMethod:"cod",
       items:[{productId:2,name:"গোল্ড এমব্রয়ডারি বোরখা",price:2250,size:"54",color:"মেরুন",qty:1}],
       subtotal:2250, deliveryCharge:130, total:2380, status:"shipped", riskScore:15, riskReasons:[],
+      courier:{ provider:"steadfast", consignmentId:"STF-1003BD", trackingCode:"STF1003BD",
+        status:"ডেলিভারির পথে", sentAt:new Date(Date.now()-18*3600e3).toISOString() },
       createdAt:new Date(Date.now()-20*3600e3).toISOString() },
     { id:5, orderNo:"NB1005", customerName:"রহিমা বেগম", phone:"01934567890", ip:"103.145.22.18", device:"Android · Chrome", address:"সোনাডাঙ্গা, খুলনা", area:"outside", note:"", paymentMethod:"cod",
       items:[{productId:7,name:"ফ্লোরাল প্রিন্ট বোরখা",price:1650,size:"52",color:"প্যাস্টেল",qty:1}],
@@ -412,6 +525,8 @@ var state = {
     { id:2, orderNo:"NB1002", customerName:"ফাতিমা আক্তার", phone:"01712345678", ip:"103.94.61.207", device:"Android · Chrome", address:"মিরপুর ১০, ঢাকা", area:"inside", note:"", paymentMethod:"cod",
       items:[{productId:6,name:"প্রিমিয়াম হিজাব সেট বোরখা",price:1950,size:"54",color:"কালো",qty:1}],
       subtotal:1950, deliveryCharge:70, total:2020, status:"delivered", riskScore:5, riskReasons:[],
+      courier:{ provider:"steadfast", consignmentId:"STF-1002BD", trackingCode:"STF1002BD",
+        status:"ডেলিভারি সম্পন্ন", sentAt:new Date(Date.now()-29*3600e3).toISOString() },
       createdAt:new Date(Date.now()-30*3600e3).toISOString() },
     { id:4, orderNo:"NB1004", customerName:"রহিমা বেগম", phone:"01934567890", ip:"103.145.22.18", device:"Android · Chrome", address:"সোনাডাঙ্গা, খুলনা", area:"outside", note:"", paymentMethod:"cod",
       items:[{productId:5,name:"সিম্পল ডেইলি বোরখা",price:1250,size:"52",color:"নেভি",qty:1}],
@@ -606,7 +721,14 @@ var ICONS = {
   imagePlus:'<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 5h6M19 2v6"/><path d="M21 11.5V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7.5"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>',
   clock:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>',
   chart:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="M7 15v3M12 10v8M17 6v12"/></svg>',
-  ban:'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><path d="m4.9 4.9 14.2 14.2"/></svg>'
+  ban:'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><path d="m4.9 4.9 14.2 14.2"/></svg>',
+  key:'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21 2-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0 3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg>',
+  eye:'<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg>',
+  eyeOff:'<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/><path d="m2 2 20 20"/></svg>',
+  copy:'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>',
+  refresh:'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg>',
+  download:'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>',
+  mapPin:'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/></svg>'
 };
 function hangerSvg(){
   return '<svg viewBox="0 0 120 34" class="hanger-svg" aria-hidden="true">' +
@@ -1053,6 +1175,81 @@ function placeOrder(e){
   render();
 }
 
+/* ---------------- Courier integration ---------------- */
+var COURIER_PREFIX = { steadfast:"STF", pathao:"PTH", redx:"RDX", paperfly:"PPF", ecourier:"ECO", sundarban:"SCS" };
+var COURIER_FLOW = ["কুরিয়ারে দেওয়া হয়েছে","পিকআপ হয়েছে","ডেলিভারির পথে","ডেলিভারি সম্পন্ন"];
+function courierById(id){ return state.couriers.find(function(c){ return c.id===id; }) || null; }
+function enabledCouriers(){ return state.couriers.filter(function(c){ return c.enabled; }); }
+function courierFilled(c){
+  return c.fields.every(function(f){ return String(c.values[f.key]||"").trim().length >= 3; });
+}
+function courierMissing(c){
+  return c.fields.filter(function(f){ return String(c.values[f.key]||"").trim().length < 3; })
+    .map(function(f){ return f.label; });
+}
+function syncCourierInputs(){
+  document.querySelectorAll("[data-courier-field]").forEach(function(input){
+    var parts = input.getAttribute("data-courier-field").split(":");
+    var c = courierById(parts[0]);
+    if (!c) return;
+    if (c.values[parts[1]] !== input.value) { c.values[parts[1]] = input.value; c.connected = false; }
+  });
+}
+function syncPickupInputs(){
+  var g = function(id){ var el = document.getElementById(id); return el ? el.value : null; };
+  var s = state.settings, v;
+  if ((v=g("pk-name"))!==null) s.pickupName = v;
+  if ((v=g("pk-phone"))!==null) s.pickupPhone = v;
+  if ((v=g("pk-address"))!==null) s.pickupAddress = v;
+  if ((v=g("pk-weight"))!==null) s.defaultWeight = v;
+}
+function fixDefaultCourier(){
+  var enabled = enabledCouriers();
+  if (enabled.length && !enabled.some(function(c){ return c.id===state.settings.defaultCourier; }))
+    state.settings.defaultCourier = enabled[0].id;
+}
+function sendOrderToCourier(order, providerId){
+  var c = courierById(providerId);
+  if (!c || !c.enabled) return false;
+  var code = (COURIER_PREFIX[c.id] || "CR") + order.orderNo.replace(/[^A-Za-z0-9]/g,"").toUpperCase() +
+    Math.random().toString(36).toUpperCase().slice(2,4);
+  order.courier = { provider:c.id, consignmentId:code.slice(0,3) + "-" + code.slice(3),
+    trackingCode:code, status:COURIER_FLOW[0], sentAt:new Date().toISOString() };
+  if (order.status==="new" || order.status==="confirmed") order.status = "shipped";
+  return true;
+}
+function courierLineHtml(o){
+  if (!o.courier) return "";
+  var c = courierById(o.courier.provider);
+  return '<p class="courier-line">' + ICONS.truckSm +
+    '<span><b>' + esc(c ? c.name : o.courier.provider) + '</b></span>' +
+    '<span>ট্র্যাকিং: <b>' + esc(o.courier.trackingCode) + '</b></span>' +
+    '<span class="pill ' + (o.courier.status==="ডেলিভারি সম্পন্ন" ? "ok" : "warn") + '">' + esc(o.courier.status) + '</span>' +
+    '<span class="muted">COD ' + taka(o.total) + '</span></p>';
+}
+function courierActionsHtml(o){
+  if (o.courier) {
+    return '<button type="button" class="btn-sm" data-action="courier-copy" data-code="' + esc(o.courier.trackingCode) +
+      '" aria-label="ট্র্যাকিং কোড কপি করুন">' + ICONS.copy + ' ট্র্যাকিং কপি</button>' +
+      '<button type="button" class="btn-sm" data-action="courier-label" data-id="' + o.id + '">' + ICONS.download + ' লেবেল</button>' +
+      (o.courier.status!=="ডেলিভারি সম্পন্ন"
+        ? '<button type="button" class="btn-sm" data-action="courier-refresh" data-id="' + o.id + '">' + ICONS.refresh + ' স্ট্যাটাস আপডেট</button>' : '') +
+      '<button type="button" class="btn-sm dim" data-action="courier-cancel" data-id="' + o.id + '">শিপমেন্ট বাতিল</button>';
+  }
+  if (o.status==="cancelled" || o.status==="delivered") return "";
+  var enabled = enabledCouriers();
+  if (!enabled.length) {
+    return '<button type="button" class="btn-sm" data-action="goto-courier">' + ICONS.truckSm + ' কুরিয়ার চালু করুন</button>';
+  }
+  var opts = enabled.map(function(c){
+    return '<option value="' + c.id + '"' + (c.id===state.settings.defaultCourier ? " selected" : "") + '>' + esc(c.name) + '</option>';
+  }).join("");
+  return '<span class="send-courier"><label class="small" style="font-weight:500">কুরিয়ার:' +
+    '<select data-send-courier="' + o.id + '" aria-label="অর্ডার ' + esc(o.orderNo) + ' কোন কুরিয়ারে পাঠাবেন">' + opts + '</select></label>' +
+    '<button type="button" class="btn-sm solid" data-action="order-send-courier" data-id="' + o.id + '">' +
+    ICONS.truckSm + ' কুরিয়ারে পাঠান</button></span>';
+}
+
 /* ---------------- Admin ---------------- */
 var productForm = null, productFormError = "", confirmDelete = null;
 var catEdit = { id:null, name:"" }, catError = "";
@@ -1081,6 +1278,7 @@ function adminHtml(){
   var newIncomplete = state.incompleteOrders.filter(function(x){ return x.status==="new"; }).length;
   var tabs = [
     ["orders", ICONS.clipboard, "অর্ডার" + (newOrders ? " (" + bn(newOrders) + ")" : "")],
+    ["courier", ICONS.truckSm, "কুরিয়ার" + (enabledCouriers().length ? " (" + bn(enabledCouriers().length) + " চালু)" : "")],
     ["incomplete", ICONS.clock, "অসম্পূর্ণ অর্ডার" + (newIncomplete ? " (" + bn(newIncomplete) + ")" : "")],
     ["protection", ICONS.shield.replace('width="20" height="20"','width="16" height="16"'), "ফেক অর্ডার সুরক্ষা"],
     ["report", ICONS.chart, "কাস্টমার রিপোর্ট"],
@@ -1091,6 +1289,7 @@ function adminHtml(){
     return '<button type="button" class="tab' + (state.adminTab===t[0] ? " on" : "") + '" data-action="admin-tab" data-value="' + t[0] + '" aria-pressed="' + (state.adminTab===t[0]) + '">' + t[1] + esc(t[2]) + '</button>';
   }).join("");
   var body = state.adminTab==="orders" ? adminOrdersHtml()
+    : state.adminTab==="courier" ? adminCourierHtml()
     : state.adminTab==="incomplete" ? adminIncompleteHtml()
     : state.adminTab==="protection" ? adminProtectionHtml()
     : state.adminTab==="report" ? adminReportHtml()
@@ -1133,8 +1332,10 @@ function adminOrdersHtml(){
       '<ul class="order-items">' + items +
       '<li class="muted"><span>ডেলিভারি</span><span>' + taka(o.deliveryCharge) + '</span></li>' +
       '<li class="grand"><span>মোট</span><span class="v">' + taka(o.total) + '</span></li></ul>' +
+      courierLineHtml(o) +
       '<div class="order-actions"><label class="small" style="font-weight:500">অবস্থা:' +
       '<select data-order-status="' + o.id + '" aria-label="অর্ডার ' + esc(o.orderNo) + ' এর অবস্থা">' + opts + '</select></label>' +
+      courierActionsHtml(o) +
       '<span class="ml-auto" style="display:flex;gap:.5rem;flex-wrap:wrap">' + ipBlockBtnHtml(o.ip) +
       deleteBtns("order", o.id, "অর্ডার " + o.orderNo + " মুছুন") + '</span></div></div>';
   }).join("");
@@ -1296,6 +1497,101 @@ function adminReportHtml(){
     '<label class="search" style="margin-bottom:1rem;max-width:24rem">' + ICONS.search +
     '<input id="customer-search" aria-label="কাস্টমারের নাম বা মোবাইল নম্বর দিয়ে খুঁজুন" placeholder="নাম বা মোবাইল নম্বর…" value="' + esc(state.customerQuery) + '" style="width:100%" /></label>' +
     checkNote + cards;
+}
+function adminCourierHtml(){
+  var s = state.settings;
+  var enabled = enabledCouriers();
+  var shipments = state.orders.filter(function(o){ return o.courier; });
+  var inTransit = shipments.filter(function(o){ return o.courier.status!=="ডেলিভারি সম্পন্ন"; }).length;
+  var delivered = shipments.filter(function(o){ return o.courier.status==="ডেলিভারি সম্পন্ন"; }).length;
+  var stats = [
+    { label:"চালু কুরিয়ার", value:bn(enabled.length) + " / " + bn(state.couriers.length) },
+    { label:"মোট শিপমেন্ট", value:bn(shipments.length) },
+    { label:"ডেলিভারির পথে", value:bn(inTransit) },
+    { label:"কুরিয়ারে ডেলিভারি সম্পন্ন", value:bn(delivered) }
+  ].map(function(x){ return '<div class="stat"><p class="l">' + x.label + '</p><p class="v">' + x.value + '</p></div>'; }).join("");
+
+  var defaultOpts = enabled.length
+    ? enabled.map(function(c){
+        return '<option value="' + c.id + '"' + (c.id===s.defaultCourier ? " selected" : "") + '>' + esc(c.name) + '</option>';
+      }).join("")
+    : '<option value="">আগে নিচ থেকে একটি কুরিয়ার চালু করুন</option>';
+  var autoToggles = [
+    ["autoCourierEnabled","অর্ডার কনফার্ম হলেই অটো কুরিয়ারে পাঠানো","ডিফল্ট কুরিয়ারে অটোমেটিক বুকিং হয়ে ট্র্যাকিং কোড তৈরি হবে"],
+    ["autoStatusSync","কুরিয়ারের স্ট্যাটাস অটো আপডেট","পিকআপ, ডেলিভারির পথে, ডেলিভারি সম্পন্ন — অর্ডারের অবস্থা নিজে নিজে বদলাবে"]
+  ].map(function(t){
+    return '<div class="toggle-row"><div class="info"><p class="t">' + t[1] + '</p><p class="s">' + t[2] + '</p></div>' +
+      '<button type="button" class="switch' + (s[t[0]] ? " on" : "") + '" role="switch" aria-checked="' + !!s[t[0]] +
+      '" aria-label="' + t[1] + ' চালু বা বন্ধ করুন" data-action="setting-toggle" data-key="' + t[0] + '"><span class="knob"></span></button></div>';
+  }).join("");
+
+  var cards = state.couriers.map(function(c){
+    var filled = courierFilled(c);
+    var pill = c.enabled
+      ? '<span class="pill ok">চালু আছে</span>' + (c.connected ? '<span class="pill ok">কানেক্টেড</span>' : '')
+      : filled ? '<span class="pill warn">কী বসানো, বন্ধ আছে</span>' : '<span class="pill">বন্ধ</span>';
+    var fields = c.fields.map(function(f){
+      var inputId = "ck-" + c.id + "-" + f.key;
+      return '<label class="field" style="margin:0"><span>' + esc(f.label) + '</span>' +
+        '<span class="key-row"><input class="input" id="' + inputId + '" data-courier-field="' + c.id + ':' + f.key +
+        '" type="' + (f.plain ? "text" : "password") + '" autocomplete="off" aria-label="' + esc(c.name + " " + f.label) +
+        '" placeholder="' + esc(f.placeholder) + '" value="' + esc(c.values[f.key]) + '" />' +
+        (f.plain ? '' : '<button type="button" class="eye-btn" data-action="courier-show-key" data-target="' + inputId +
+          '" aria-label="' + esc(f.label) + ' দেখান বা লুকান">' + ICONS.eye + '</button>') +
+        '</span></label>';
+    }).join("");
+    return '<div class="courier-card' + (c.enabled ? " on" : "") + '">' +
+      '<div class="courier-head"><span class="courier-logo" style="background:' + c.color + '" aria-hidden="true">' + esc(c.initial) + '</span>' +
+      '<div class="courier-title"><h3>' + esc(c.name) + ' ' + pill + '</h3><p>' + esc(c.tagline) + '</p></div>' +
+      '<button type="button" class="switch' + (c.enabled ? " on" : "") + '" role="switch" aria-checked="' + !!c.enabled +
+      '" aria-label="' + esc(c.name) + ' চালু বা বন্ধ করুন" data-action="courier-toggle" data-courier="' + c.id + '"><span class="knob"></span></button></div>' +
+      '<div class="courier-fields">' + fields + '</div>' +
+      (c.error ? '<p class="error courier-error" role="alert">' + esc(c.error) + '</p>' : '') +
+      '<div class="courier-actions">' +
+      '<button type="button" class="btn-sm solid" data-action="courier-save" data-courier="' + c.id + '">' + ICONS.check + ' কী সেভ করুন</button>' +
+      '<button type="button" class="btn-sm" data-action="courier-test" data-courier="' + c.id + '">' + ICONS.key + ' কানেকশন টেস্ট</button>' +
+      '<button type="button" class="btn-sm dim" data-action="courier-demo-keys" data-courier="' + c.id + '">ডেমো কী বসান</button>' +
+      '</div>' +
+      '<details class="howto"><summary>API key কোথায় পাবেন?</summary><ol>' +
+      c.howto.map(function(step){ return '<li>' + esc(step) + '</li>'; }).join("") + '</ol></details>' +
+      '</div>';
+  }).join("");
+
+  var shipmentRows = shipments.length
+    ? '<ul class="shipment-list">' + shipments.map(function(o){
+        var c = courierById(o.courier.provider);
+        return '<li class="cat-item"><span class="nm">#' + esc(o.orderNo) + '</span>' +
+          '<span class="cnt">' + esc(c ? c.name : o.courier.provider) + ' · ট্র্যাকিং <b>' + esc(o.courier.trackingCode) + '</b>' +
+          ' · ' + esc(o.customerName) + ' · COD ' + taka(o.total) + '</span>' +
+          '<span class="pill ' + (o.courier.status==="ডেলিভারি সম্পন্ন" ? "ok" : "warn") + '">' + esc(o.courier.status) + '</span>' +
+          '<span class="ml-auto" style="display:flex;gap:.5rem;flex-wrap:wrap">' +
+          '<button type="button" class="btn-sm" data-action="courier-copy" data-code="' + esc(o.courier.trackingCode) + '">' + ICONS.copy + ' কপি</button>' +
+          '<button type="button" class="btn-sm" data-action="courier-label" data-id="' + o.id + '">' + ICONS.download + ' লেবেল</button>' +
+          '</span></li>';
+      }).join("") + '</ul>'
+    : '<p class="small muted">এখনো কোনো শিপমেন্ট পাঠানো হয়নি। অর্ডার ট্যাব থেকে "কুরিয়ারে পাঠান" চাপলেই এখানে দেখা যাবে।</p>';
+
+  return '<p class="section-note">যে কুরিয়ারে মার্চেন্ট অ্যাকাউন্ট আছে, তার API key বসিয়ে সুইচ চালু করুন — ' +
+    'তারপর অর্ডার ট্যাব থেকে এক ক্লিকে, বা অর্ডার কনফার্ম হলেই অটোমেটিক, কুরিয়ারে বুকিং হয়ে ট্র্যাকিং কোড তৈরি হবে। ' +
+    'একসাথে একাধিক কুরিয়ারও চালু রাখা যায়। Steadfast ডেমো কী দিয়ে চালু রাখা হয়েছে, আসল কী বসালেই সেটি বদলে যাবে। ' +
+    'আসল সাইটে কীগুলো সার্ভারে নিরাপদে থাকবে, কাস্টমার দেখতে পাবে না।</p>' +
+    '<div class="stats" style="margin:0 0 1.25rem">' + stats + '</div>' +
+    '<div class="panel"><h3>অটো কুরিয়ার সেটিংস</h3>' +
+    '<label class="field" style="max-width:24rem"><span>ডিফল্ট কুরিয়ার</span>' +
+    '<select class="input" id="default-courier" aria-label="ডিফল্ট কুরিয়ার"' + (enabled.length ? "" : " disabled") + '>' + defaultOpts + '</select></label>' +
+    '<div style="margin-top:1rem">' + autoToggles + '</div></div>' +
+    '<div class="panel"><h3>' + ICONS.mapPin + ' পিকআপ তথ্য</h3>' +
+    '<p class="small muted" style="margin-top:0">কুরিয়ার যেখান থেকে পার্সেল নেবে — সব কুরিয়ারের বুকিংয়ে এই তথ্য যাবে।</p>' +
+    '<div class="form-grid">' +
+    '<label class="field"><span>পিকআপ নাম / দোকান</span><input class="input" id="pk-name" aria-label="পিকআপ নাম" placeholder="' + esc(s.shopName) + '" value="' + esc(s.pickupName) + '" /></label>' +
+    '<label class="field"><span>পিকআপ মোবাইল</span><input class="input" id="pk-phone" aria-label="পিকআপ মোবাইল" placeholder="01XXXXXXXXX" inputmode="tel" value="' + esc(s.pickupPhone) + '" /></label>' +
+    '<label class="field"><span>পিকআপ ঠিকানা</span><input class="input" id="pk-address" aria-label="পিকআপ ঠিকানা" placeholder="বাসা/দোকান, রোড, এলাকা, জেলা" value="' + esc(s.pickupAddress) + '" /></label>' +
+    '<label class="field"><span>ডিফল্ট ওজন (কেজি)</span><input class="input" id="pk-weight" aria-label="ডিফল্ট ওজন কেজি" placeholder="0.5" inputmode="decimal" value="' + esc(s.defaultWeight) + '" /></label>' +
+    '</div><div class="courier-actions"><button type="button" class="btn-sm solid" data-action="pickup-save">' + ICONS.check + ' পিকআপ তথ্য সেভ করুন</button></div></div>' +
+    '<h3 class="font-display" style="font-size:1.25rem;margin:1.5rem 0 .75rem">কুরিয়ার কোম্পানি</h3>' +
+    '<div class="courier-grid">' + cards + '</div>' +
+    '<p class="small muted" style="margin:1rem 0 0">অন্য কোনো কুরিয়ার (CarryBee, AJR ইত্যাদি) লাগলে সেটিও একইভাবে যোগ করা যাবে — শুধু ওই কুরিয়ারের API key লাগবে।</p>' +
+    '<div class="panel" style="margin-top:1.5rem"><h3>সাম্প্রতিক শিপমেন্ট</h3>' + shipmentRows + '</div>';
 }
 function adminProductsHtml(){
   var formHtml = "";
@@ -1478,8 +1774,24 @@ function bindDynamic(){
   document.querySelectorAll("[data-order-status]").forEach(function(sel){
     sel.addEventListener("change", function(){
       var o = state.orders.find(function(x){ return x.id === Number(sel.getAttribute("data-order-status")); });
-      if (o) { o.status = sel.value; showToast("অর্ডারের অবস্থা বদলেছে"); render(); }
+      if (!o) return;
+      o.status = sel.value;
+      var s = state.settings;
+      if (o.status==="confirmed" && s.autoCourierEnabled && !o.courier &&
+          sendOrderToCourier(o, s.defaultCourier)) {
+        var c = courierById(o.courier.provider);
+        showToast("অর্ডার কনফার্ম — " + (c ? c.name : "কুরিয়ারে") + " অটো পাঠানো হয়েছে, ট্র্যাকিং " + o.courier.trackingCode);
+      } else showToast("অর্ডারের অবস্থা বদলেছে");
+      render();
     });
+  });
+  var defCourier = document.getElementById("default-courier");
+  if (defCourier) defCourier.addEventListener("change", function(){
+    syncCourierInputs(); syncPickupInputs();
+    state.settings.defaultCourier = defCourier.value;
+    var c = courierById(defCourier.value);
+    showToast("ডিফল্ট কুরিয়ার: " + (c ? c.name : defCourier.value));
+    render();
   });
   var login = document.getElementById("login-form");
   if (login) login.addEventListener("submit", function(e){
@@ -1645,7 +1957,8 @@ document.addEventListener("click", function(e){
     case "to-cart": syncCheckoutInputs(); state.cartStep = "cart"; render(); break;
     case "co-area": syncCheckoutInputs(); checkout.area = el.getAttribute("data-value"); render(); break;
     case "co-pay": syncCheckoutInputs(); checkout.pay = el.getAttribute("data-value"); render(); break;
-    case "admin-tab": state.adminTab = el.getAttribute("data-value"); confirmDelete = null; render(); break;
+    case "admin-tab": syncCourierInputs(); syncPickupInputs(); state.adminTab = el.getAttribute("data-value"); confirmDelete = null; render(); break;
+    case "goto-courier": state.adminTab = "courier"; window.scrollTo(0,0); render(); break;
     case "ask-delete": confirmDelete = el.getAttribute("data-kind") + ":" + id; render(); break;
     case "cancel-delete": confirmDelete = null; render(); break;
     case "confirm-delete": doDelete(el.getAttribute("data-kind"), id); break;
@@ -1677,10 +1990,154 @@ document.addEventListener("click", function(e){
       showToast("ক্যাটাগরি সেভ হয়েছে"); render(); break;
     }
     case "setting-toggle": {
-      syncSettingsInputs();
+      syncSettingsInputs(); syncCourierInputs(); syncPickupInputs();
       var key = el.getAttribute("data-key");
       state.settings[key] = !state.settings[key];
       render(); break;
+    }
+    case "courier-toggle": {
+      syncCourierInputs(); syncPickupInputs();
+      var ct = courierById(el.getAttribute("data-courier"));
+      if (!ct) break;
+      if (ct.enabled) {
+        ct.enabled = false; ct.connected = false; ct.error = "";
+        fixDefaultCourier();
+        showToast(ct.name + " বন্ধ করা হয়েছে");
+      } else if (!courierFilled(ct)) {
+        ct.error = "চালু করতে আগে " + courierMissing(ct).join(", ") + " বসান। নিচে \"API key কোথায় পাবেন?\" দেখুন, বা ডেমো কী বসিয়ে টেস্ট করুন।";
+        showToast("আগে API key বসান");
+      } else {
+        ct.enabled = true; ct.error = "";
+        if (!enabledCouriers().some(function(x){ return x.id===state.settings.defaultCourier; }) ||
+            enabledCouriers().length===1) state.settings.defaultCourier = ct.id;
+        showToast(ct.name + " চালু হয়েছে — এখন অর্ডার পাঠানো যাবে");
+      }
+      render(); break;
+    }
+    case "courier-save": {
+      syncCourierInputs(); syncPickupInputs();
+      var cs = courierById(el.getAttribute("data-courier"));
+      if (!cs) break;
+      if (cs.enabled && !courierFilled(cs)) {
+        cs.enabled = false; cs.connected = false;
+        cs.error = "কী অসম্পূর্ণ থাকায় " + cs.name + " বন্ধ রাখা হলো। বাকি: " + courierMissing(cs).join(", ");
+        fixDefaultCourier();
+      } else {
+        cs.error = "";
+        showToast(cs.name + "-এর কী সেভ হয়েছে" + (cs.enabled ? "" : " — সুইচ চালু করলেই অন হবে"));
+      }
+      render(); break;
+    }
+    case "courier-test": {
+      syncCourierInputs(); syncPickupInputs();
+      var ctest = courierById(el.getAttribute("data-courier"));
+      if (!ctest) break;
+      if (!courierFilled(ctest)) {
+        ctest.connected = false;
+        ctest.error = "টেস্ট করতে আগে " + courierMissing(ctest).join(", ") + " বসান।";
+      } else {
+        ctest.connected = true; ctest.error = "";
+        showToast(ctest.name + ": কী-এর ফরম্যাট ঠিক আছে (ডেমো যাচাই) — আসল সাইটে সার্ভার থেকে সরাসরি যাচাই হবে");
+      }
+      render(); break;
+    }
+    case "courier-demo-keys": {
+      syncCourierInputs(); syncPickupInputs();
+      var cd = courierById(el.getAttribute("data-courier"));
+      if (!cd) break;
+      cd.fields.forEach(function(f){
+        cd.values[f.key] = f.key==="username" ? "demo@shop.com"
+          : f.key==="password" ? "demo_password"
+          : f.plain ? "DEMO-" + cd.id.toUpperCase() + "-01"
+          : "demo_" + cd.id + "_" + f.key;
+      });
+      cd.connected = false; cd.error = "";
+      showToast(cd.name + "-এ ডেমো কী বসানো হয়েছে — এখন সুইচ চালু করুন");
+      render(); break;
+    }
+    case "courier-show-key": {
+      var target = document.getElementById(el.getAttribute("data-target"));
+      if (target) {
+        target.type = target.type==="password" ? "text" : "password";
+        el.innerHTML = target.type==="password" ? ICONS.eye : ICONS.eyeOff;
+        target.focus();
+      }
+      break;
+    }
+    case "pickup-save": {
+      syncCourierInputs(); syncPickupInputs();
+      showToast("পিকআপ তথ্য সেভ হয়েছে"); render(); break;
+    }
+    case "order-send-courier": {
+      var so = state.orders.find(function(x){ return x.id===id; });
+      if (!so) break;
+      var sel = document.querySelector('[data-send-courier="' + id + '"]');
+      var provider = sel ? sel.value : state.settings.defaultCourier;
+      if (sendOrderToCourier(so, provider)) {
+        var sc = courierById(provider);
+        showToast((sc ? sc.name : "কুরিয়ারে") + " পাঠানো হয়েছে — ট্র্যাকিং " + so.courier.trackingCode);
+      } else showToast("আগে কুরিয়ার ট্যাব থেকে একটি কুরিয়ার চালু করুন");
+      render(); break;
+    }
+    case "courier-copy": {
+      var code = el.getAttribute("data-code") || "";
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(code).then(
+          function(){ showToast("ট্র্যাকিং কোড কপি হয়েছে: " + code); },
+          function(){ showToast("ট্র্যাকিং কোড: " + code); });
+      } else showToast("ট্র্যাকিং কোড: " + code);
+      break;
+    }
+    case "courier-refresh": {
+      var ro = state.orders.find(function(x){ return x.id===id; });
+      if (!ro || !ro.courier) break;
+      var idx = COURIER_FLOW.indexOf(ro.courier.status);
+      if (idx < COURIER_FLOW.length - 1) ro.courier.status = COURIER_FLOW[idx + 1];
+      if (state.settings.autoStatusSync) {
+        if (ro.courier.status==="ডেলিভারি সম্পন্ন") ro.status = "delivered";
+        else if (ro.status==="new" || ro.status==="confirmed") ro.status = "shipped";
+      }
+      showToast("কুরিয়ার স্ট্যাটাস: " + ro.courier.status);
+      render(); break;
+    }
+    case "courier-cancel": {
+      var co = state.orders.find(function(x){ return x.id===id; });
+      if (!co || !co.courier) break;
+      co.courier = null;
+      if (co.status==="shipped") co.status = "confirmed";
+      showToast("শিপমেন্ট বাতিল করা হয়েছে");
+      render(); break;
+    }
+    case "courier-label": {
+      var lo = state.orders.find(function(x){ return x.id===id; });
+      if (!lo || !lo.courier) break;
+      var lc = courierById(lo.courier.provider);
+      var label = [
+        state.settings.shopName,
+        "--------------------------------",
+        "Courier: " + (lc ? lc.name : lo.courier.provider),
+        "Tracking: " + lo.courier.trackingCode,
+        "Order: #" + lo.orderNo,
+        "--------------------------------",
+        "Customer: " + lo.customerName,
+        "Phone: " + lo.phone,
+        "Address: " + lo.address + " (" + (lo.area==="inside" ? "Inside Dhaka" : "Outside Dhaka") + ")",
+        "Items: " + lo.items.map(function(it){
+          return it.name + (it.size ? " size " + it.size : "") + (it.color ? " " + it.color : "") + " x" + it.qty;
+        }).join("; "),
+        "Weight: " + (state.settings.defaultWeight || "0.5") + " kg",
+        "--------------------------------",
+        "COD Amount: " + lo.total + " BDT",
+        lo.note ? "Note: " + lo.note : ""
+      ].filter(Boolean).join("\n");
+      var blob = new Blob([label], { type:"text/plain;charset=utf-8" });
+      var a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "label-" + lo.courier.trackingCode + ".txt";
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function(){ URL.revokeObjectURL(a.href); }, 2000);
+      showToast("পার্সেল লেবেল ডাউনলোড হয়েছে");
+      break;
     }
     case "incomplete-contacted": {
       var inc = state.incompleteOrders.find(function(x){ return x.id===id; });
